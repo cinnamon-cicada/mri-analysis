@@ -182,7 +182,7 @@ h1 {
 }
 
 /* Text inputs and selects share a field style; padding/margin differ. */
-.select, .input {
+.select {
   width: 100%;
   background: var(--bg);
   color: var(--text);
@@ -192,22 +192,7 @@ h1 {
 }
 .select { padding: 8px 12px; margin-bottom: 24px; }
 
-/* --- Auth form (login page) --- */
-.auth-form { display: flex; flex-direction: column; text-align: left; }
-.auth-form .field-label { margin-top: 4px; }
-
-.input { padding: 9px 12px; margin-bottom: 16px; }
-.input:focus { outline: none; border-color: var(--accent); }
-
-.auth-form .btn { margin-top: 8px; }
-
-.auth-toggle { text-align: center; }
-.auth-toggle a { color: var(--accent); text-decoration: none; }
-.auth-toggle a:hover { text-decoration: underline; }
-
-/* --- Account page (/self) --- */
-.email { color: var(--text); font-weight: 500; }
-
+/* --- Saved results page (/self) --- */
 .account-actions {
   display: flex;
   gap: 12px;

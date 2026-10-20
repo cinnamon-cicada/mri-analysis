@@ -1,6 +1,6 @@
 /* MRI Brain Analysis — frontend logic */
 
-import { showError, hideError, renderBarChart } from "./utils.js";
+import { showError, hideError, renderBarChart, saveLatestResults } from "./utils.js";
 
 const POLL_INTERVAL_MS = 5000;
 
@@ -120,6 +120,7 @@ function pollStatus(jobId) {
 async function loadResults(jobId) {
   const res = await fetch(`/results/${jobId}`);
   const data = await res.json();
+  saveLatestResults(jobId, data);
   renderChart('chart-volumes', data.volume_percentiles || []);
   renderChart('chart-thickness', data.thickness_percentiles || []);
   show('screen-results');

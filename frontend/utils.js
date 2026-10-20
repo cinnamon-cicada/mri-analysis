@@ -10,20 +10,35 @@ export function hideError(el) {
   el.classList.add("hidden");
 }
 
-// --- Firebase auth ---
-// The SDK is imported lazily so pages that never sign in (home, data) don't
-// pull it just by importing this module. Returns null if the server hasn't
-// been configured with Firebase; callers own the failure UI.
-export async function initFirebaseAuth() {
-  const res = await fetch("/api/firebase-config");
-  if (!res.ok) return null;
-  const { initializeApp } = await import(
-    "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"
-  );
-  const { getAuth } = await import(
-    "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"
-  );
-  return getAuth(initializeApp(await res.json()));
+// --- Browser-local results ---
+// The latest completed analysis is kept in this browser only (no accounts),
+// so /self can show it without a server round-trip. Storage can be missing or
+// throw (private mode, blocked site data), so both helpers fail soft.
+const RESULTS_KEY = "mri.latestResults";
+
+export function saveLatestResults(jobId, results) {
+  try {
+    localStorage.setItem(RESULTS_KEY, JSON.stringify({
+      job_id: jobId,
+      saved_at: new Date().toISOString(),
+      volume_percentiles: results.volume_percentiles || [],
+      thickness_percentiles: results.thickness_percentiles || [],
+    }));
+  } catch (_) {}
+}
+
+export function loadLatestResults() {
+  try {
+    return JSON.parse(localStorage.getItem(RESULTS_KEY));
+  } catch (_) {
+    return null;
+  }
+}
+
+export function clearLatestResults() {
+  try {
+    localStorage.removeItem(RESULTS_KEY);
+  } catch (_) {}
 }
 
 // --- Percentile bar chart ---
