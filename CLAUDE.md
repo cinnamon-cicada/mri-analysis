@@ -33,7 +33,7 @@ This project has two independent modes that share the `backend/` Python modules:
 
 ### 1. Web App (FastAPI)
 
-`backend/app.py` exposes the job endpoints `POST /upload`, `GET /status/{job_id}`, `GET /results/{job_id}`, plus `GET /healthz`, `GET /api/config` (client feature flags), and the population endpoints `GET /api/population/segments` and `GET /api/population/distribution/{segment}`. In local dev it also serves the plain-HTML pages in `frontend/` (`/`, `/data`, `/self`, assets under `/static`); in production Firebase Hosting serves them. Both storage and queue are injected via environment variable — the same code runs locally and in production without modification.
+`backend/app.py` exposes the job endpoints `POST /upload`, `GET /status/{job_id}`, `GET /results/{job_id}`, plus `GET /healthz`, `GET /api/config` (client feature flags), and the population endpoints `GET /api/population/segments` and `GET /api/population/distribution/{segment}`. In local dev it also serves the plain-HTML pages in `frontend/` (`/`, `/data`, `/self`, assets under `/static`); in production Vercel serves them (`vercel.json`: `outputDirectory: frontend`, with external rewrites proxying `/api/*`, `/upload`, `/status/*`, `/results/*` to the `mri-api` Cloud Run URL, so the browser stays same-origin and needs no CORS). `.vercelignore` allowlists only `frontend/` and `vercel.json` so a CLI deploy never uploads `license.txt`, the service-account key, or scan data. Both storage and queue are injected via environment variable — the same code runs locally and in production without modification.
 
 **No sign-in**: there are no user accounts. Every job is protected only by its unguessable UUID. The browser keeps the latest completed analysis in `localStorage` (`frontend/utils.js`), and `/self` reads it from there, so the server stores nothing per user.
 
@@ -87,7 +87,7 @@ This replaced an earlier Cloud-Tasks-based design: the worker was briefly a Clou
 
 ## GCP Infrastructure
 
-Project: `the-brain-benchmark-project` (account: `eluo.5230@gmail.com`), billing linked to `010AA9-FCFD52-661122` (My Maps Billing Account). Also registered as a Firebase project.
+Project: `the-brain-benchmark-project` (account: `eluo.5230@gmail.com`), billing linked to `010AA9-FCFD52-661122` (My Maps Billing Account). Also registered as a Firebase project (Firestore/Storage rules only — Hosting is no longer used; the frontend is on Vercel).
 
 APIs enabled: Cloud Run, Pub/Sub, Firestore, Cloud Storage, Cloud Build, Artifact Registry, Secret Manager, Firebase, Eventarc, Cloud Functions.
 
@@ -100,6 +100,7 @@ Provisioned resources:
   - `mri-worker-sa@the-brain-benchmark-project.iam.gserviceaccount.com` — roles: Storage Object Admin, Datastore User, Secret Manager Secret Accessor (incl. on `freesurfer-license`)
   - `mri-dispatcher-sa@the-brain-benchmark-project.iam.gserviceaccount.com` — roles: Datastore User (transactional claim), Run Developer (permission to call `jobs.run`)
 - Firestore rules/indexes and Storage rules (`infra/firestore.rules`, `infra/firestore.indexes.json`, `infra/storage.rules`) deployed via `firebase deploy --only firestore:rules,firestore:indexes,storage`
+- `mri-api` Cloud Run service at `https://mri-api-b6kkha3znq-uc.a.run.app` — must allow unauthenticated invocation (`allUsers` → `roles/run.invoker`), since Vercel's rewrites call it anonymously. `vercel.json` hardcodes this URL.
 - `backend/service-account-key.json` — a downloaded key for `mri-api-sa`, gitignored. Verified it authenticates and (post-fix) can write to the Storage bucket.
 
 REMOVED: the `mri-jobs` Cloud Tasks queue (deleted — no longer used, see Queue abstraction above).

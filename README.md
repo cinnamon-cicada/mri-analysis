@@ -181,9 +181,9 @@ One command starts the API and serves the web UI at http://localhost:8000, wired
 ./bin/run_app.sh
 ```
 
-### 3. Online app (Firebase)
+### 3. Online app (Vercel + Cloud Run)
 
-Live at **https://the-brain-benchmark-project.web.app** — frontend on Firebase Hosting, `/api` calls routed to the Cloud Run API. Deploy with `./bin/deploy.sh`.
+The static frontend in `frontend/` is hosted on Vercel; `vercel.json` rewrites `/api`, `/upload`, `/status` and `/results` to the Cloud Run API. Deploy the backend with `./bin/deploy.sh` and the frontend with `vercel --prod` (or Vercel's Git integration) from the repo root.
 
 ### Batch analysis pipeline
 
