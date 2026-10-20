@@ -19,7 +19,7 @@ def check_hipaa_baa_confirmed() -> None:
     if os.environ.get("HIPAA_BAA_CONFIRMED", "").lower() != "true":
         raise RuntimeError(
             "STORAGE_BACKEND=firebase requires HIPAA_BAA_CONFIRMED=true. "
-            "Confirm the Google Cloud BAA (covering Firestore, Cloud Storage, "
-            "and Firebase Auth) has been executed in the GCP console, then set "
+            "Confirm the Google Cloud BAA (covering Firestore and Cloud "
+            "Storage) has been executed in the GCP console, then set "
             "this env var before starting the app."
         )
