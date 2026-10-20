@@ -1,26 +1,4 @@
 {
-  "hosting": {
-    "public": "../frontend",
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
-    "cleanUrls": true,
-    "rewrites": [
-      { "source": "/api/**",        "run": { "serviceId": "mri-api", "region": "us-central1" } },
-      { "source": "/upload",        "run": { "serviceId": "mri-api", "region": "us-central1" } },
-      { "source": "/status/**",     "run": { "serviceId": "mri-api", "region": "us-central1" } },
-      { "source": "/results/**",    "run": { "serviceId": "mri-api", "region": "us-central1" } },
-      { "source": "**",             "destination": "/home.html" }
-    ],
-    "headers": [
-      {
-        "source": "**",
-        "headers": [
-          { "key": "X-Frame-Options",       "value": "DENY" },
-          { "key": "X-Content-Type-Options", "value": "nosniff" },
-          { "key": "Referrer-Policy",        "value": "strict-origin-when-cross-origin" }
-        ]
-      }
-    ]
-  },
   "firestore": {
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
@@ -29,7 +7,11 @@
     "rules": "storage.rules"
   },
   "emulators": {
-    "firestore": { "port": 8080 },
-    "storage": { "port": 9199 }
+    "firestore": {
+      "port": 8080
+    },
+    "storage": {
+      "port": 9199
+    }
   }
 }

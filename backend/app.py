@@ -96,7 +96,7 @@ app = FastAPI(lifespan=lifespan)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _log_rate_limit_exceeded)
 
-# Serve frontend in local dev; in production Firebase Hosting handles static assets.
+# Serve frontend in local dev; in production Vercel serves it (see vercel.json).
 if os.path.isdir(FRONTEND_DIR):
     app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
 

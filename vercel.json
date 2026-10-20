@@ -1,0 +1,25 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "",
+  "outputDirectory": "frontend",
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/api/:path*",     "destination": "https://mri-api-b6kkha3znq-uc.a.run.app/api/:path*" },
+    { "source": "/upload",         "destination": "https://mri-api-b6kkha3znq-uc.a.run.app/upload" },
+    { "source": "/status/:job_id", "destination": "https://mri-api-b6kkha3znq-uc.a.run.app/status/:job_id" },
+    { "source": "/results/:job_id","destination": "https://mri-api-b6kkha3znq-uc.a.run.app/results/:job_id" },
+    { "source": "/static/:path*",  "destination": "/:path*" },
+    { "source": "/",               "destination": "/home.html" }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Frame-Options",        "value": "DENY" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy",        "value": "strict-origin-when-cross-origin" }
+      ]
+    }
+  ]
+}

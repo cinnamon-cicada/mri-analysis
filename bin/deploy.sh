@@ -11,8 +11,8 @@
 #      the function would crash on cold start with a KeyError.
 #
 # WARNING: this performs BILLABLE, OUTWARD-FACING deploys (Cloud Build minutes,
-# a public Cloud Run API service, a Firestore-triggered function, Firebase
-# Hosting). Review before running. Requires gcloud authed as eluo.5230@gmail.com
+# a public Cloud Run API service, a Firestore-triggered function). The
+# frontend is deployed separately by Vercel (see vercel.json). Review before running. Requires gcloud authed as eluo.5230@gmail.com
 # and the Firebase CLI on PATH. Run from the repo root.
 set -euo pipefail
 
@@ -53,14 +53,16 @@ echo "==> 4d. Deploy the API Cloud Run Service"
 gcloud run services replace infra/cloudrun_service.yaml \
   --region="${REGION}" --project="${PROJECT}"
 
-# The API is reached through Firebase Hosting rewrites (see infra/firebase.json).
-# If Hosting returns 403 on /upload etc., grant the invoker role. Public access:
+# The frontend reaches the API through Vercel external rewrites (vercel.json),
+# which call the public run.app URL as an anonymous client, so the service
+# must allow unauthenticated invocation:
 #   gcloud run services add-iam-policy-binding mri-api \
 #     --region="${REGION}" --project="${PROJECT}" \
 #     --member=allUsers --role=roles/run.invoker
+# If the service URL ever changes, update the destinations in vercel.json.
 
-echo "==> 4e. Deploy Firestore rules/indexes, Storage rules, and Hosting"
+echo "==> 4e. Deploy Firestore rules/indexes and Storage rules"
 ( cd infra && firebase deploy --project="${PROJECT}" \
-    --only firestore:rules,firestore:indexes,storage,hosting )
+    --only firestore:rules,firestore:indexes,storage )
 
 echo "==> Done. Smoke test: curl https://<mri-api-url>/healthz  →  {\"status\":\"ok\"}"

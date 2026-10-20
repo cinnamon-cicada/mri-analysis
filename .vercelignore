@@ -1,0 +1,6 @@
+# Allowlist: a `vercel` CLI deploy uploads the working tree, which here holds
+# license.txt, backend/service-account-key.json, and scan data. Ship only the
+# static frontend and its config.
+/*
+!/frontend
+!/vercel.json
