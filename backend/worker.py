@@ -84,30 +84,3 @@ def process_job(job_id: str, file_ref: str) -> dict:
 
     logger.info("job_completed", extra={"event": "job_completed", "job_id": job_id})
     return results
-
-
-def attach_results_to_user(job_id: str, results: dict) -> None:
-    """Copy a completed job's measured values and percentiles onto the
-    uploading user's record. This is the only place those values persist
-    once the raw scan is deleted (see process_job), so it's a
-    {segment: {value, percentile}} map, not just percentiles.
-
-    No-op for anonymous uploads (jobs without a `uid`). Called from both
-    completion paths (LocalQueue and the Cloud Run Job entrypoint) so /self
-    can show the signed-in user their latest results.
-    """
-    from storage import get_storage
-
-    storage = get_storage()
-    job = storage.get_job(job_id) or {}
-    uid = job.get("uid")
-    if not uid:
-        return
-
-    flat = {
-        label: {"value": value, "percentile": pct}
-        for label, pct, value in (
-            results.get("volume_percentiles", []) + results.get("thickness_percentiles", [])
-        )
-    }
-    storage.set_user(uid, {"benchmark_results": flat, "last_job_id": job_id})

@@ -17,7 +17,6 @@ assignees: ''
 ## Scope
 
 - **Affected `job_id`(s)**: 
-- **Affected `uid`(s)**: 
 - **Audit-log queries run** (paste query + summary of findings):
 
 ## Containment actions taken

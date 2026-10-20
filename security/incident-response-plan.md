@@ -13,7 +13,7 @@ Solo-maintainer note: there is one incident commander — the project maintainer
 
 - Structured logging in `backend/auth.py`, `app.py`, `worker.py` → Cloud Logging.
 - Data Access audit logs enabled on the scans GCS bucket and Firestore.
-- Cloud Monitoring alert policies for `SetIamPolicy`, `CreateServiceAccountKey`, Data Access read spikes, repeated auth failures (`infra/monitoring/setup-alerts.sh`).
+- Cloud Monitoring alert policies for `SetIamPolicy`, `CreateServiceAccountKey`, Data Access read spikes (`infra/monitoring/setup-alerts.sh`).
 - This document, reviewed quarterly and after any tabletop exercise finds a gap.
 
 ## 2. Detection & Analysis
@@ -24,7 +24,7 @@ Solo-maintainer note: there is one incident commander — the project maintainer
 
 1. **Confirm it's real.** Check the relevant Cloud Logging query (see "Useful queries" below) to distinguish a genuine incident from a false alarm (e.g. a legitimate key rotation triggering the `CreateServiceAccountKey` alert).
 2. **Timestamp "discovery."** This is what starts the 72-hour clock for §9 — the moment a human confirms unauthorized access/disclosure of scan data occurred, not the moment an alert fired.
-3. **Scope it.** Determine which `job_id`s / `uid`s are affected using the audit trail (queries below). This is the step Track B's Data Access audit logs exist to make possible — without them this step cannot be done reliably.
+3. **Scope it.** Determine which `job_id`s are affected using the audit trail (queries below). This is the step Track B's Data Access audit logs exist to make possible — without them this step cannot be done reliably.
 
 **Useful queries** (run via `gcloud logging read` or the Cloud Console Logs Explorer):
 

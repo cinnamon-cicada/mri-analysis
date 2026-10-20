@@ -719,14 +719,10 @@ class TestUploadsSwitch:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Layer 5: Auth & user accounts (/login, /self, /api/me, job→user linkage)
-#
-# Firebase token verification is mocked (real verification needs a live Firebase
-# project + a browser to mint tokens); everything else — routing, the users
-# store, and results attachment — runs for real against LocalStorage.
+# Layer 5: No sign-in — /self is a static page that reads browser-local results
 # ─────────────────────────────────────────────────────────────────────────────
 
-class TestAuthAndAccounts:
+class TestNoSignIn:
     @pytest.fixture
     def client(self, tmp_path, monkeypatch):
         monkeypatch.chdir(tmp_path)
@@ -739,70 +735,18 @@ class TestAuthAndAccounts:
         storage._backend = None
         queue_system._queue = None
 
-    def test_login_page_served(self, client):
-        assert client.get("/login").status_code == 200
-
     def test_self_page_served(self, client):
         assert client.get("/self").status_code == 200
 
-    def test_firebase_config_501_when_unconfigured(self, client, monkeypatch):
-        monkeypatch.delenv("FIREBASE_API_KEY", raising=False)
-        assert client.get("/api/firebase-config").status_code == 501
+    @pytest.mark.parametrize("path", ["/login", "/api/me", "/api/firebase-config"])
+    def test_auth_endpoints_removed(self, client, path):
+        assert client.get(path).status_code == 404
 
-    def test_firebase_config_returns_values(self, client, monkeypatch):
-        monkeypatch.setenv("FIREBASE_API_KEY", "test-key")
-        monkeypatch.setenv("GCP_PROJECT", "proj")
-        monkeypatch.delenv("FIREBASE_AUTH_DOMAIN", raising=False)
-        body = client.get("/api/firebase-config").json()
-        assert body["apiKey"] == "test-key"
-        assert body["authDomain"] == "proj.firebaseapp.com"
-
-    def test_me_requires_token(self, client):
-        assert client.get("/api/me").status_code == 401
-
-    def test_me_returns_user_and_records_email(self, client, monkeypatch):
-        monkeypatch.setattr("app.verify_bearer_token",
-                            lambda auth: {"uid": "u1", "email": "a@b.com"})
-        body = client.get("/api/me", headers={"Authorization": "Bearer x"}).json()
-        assert body["uid"] == "u1"
-        assert body["email"] == "a@b.com"
-        assert body["benchmark_results"] == {}
-
+    def test_job_access_ignores_authorization_header(self, client):
         import storage
-        assert storage.get_storage().get_user("u1")["email"] == "a@b.com"
-
-    def test_storage_user_set_is_a_merge(self, client):
-        import storage
-        s = storage.get_storage()
-        s.set_user("u1", {"email": "a@b.com"})
-        s.set_user("u1", {"benchmark_results": {"Left Caudate": 0.5}})
-        u = s.get_user("u1")
-        assert u["email"] == "a@b.com"
-        assert u["benchmark_results"] == {"Left Caudate": 0.5}
-
-    def test_attach_results_to_user_stores_value_and_percentile(self, client):
-        import storage, worker
-        s = storage.get_storage()
-        s.set_job("job1", {"uid": "u9"})
-        worker.attach_results_to_user("job1", {
-            "volume_percentiles": [["Left Caudate", 0.7, 3800.0]],
-            "thickness_percentiles": [["Left Insula", 0.3, 2.5]],
-        })
-        u = s.get_user("u9")
-        assert u["benchmark_results"] == {
-            "Left Caudate": {"value": 3800.0, "percentile": 0.7},
-            "Left Insula": {"value": 2.5, "percentile": 0.3},
-        }
-        assert u["last_job_id"] == "job1"
-
-    def test_attach_results_noop_for_anonymous_job(self, client):
-        import storage, worker
-        s = storage.get_storage()
-        s.set_job("job2", {})  # no uid
-        worker.attach_results_to_user("job2", {
-            "volume_percentiles": [["x", 0.5, 100.0]], "thickness_percentiles": [],
-        })
-        assert s._users == {}
+        storage.get_storage().set_job("job1", {"status": "queued"})
+        r = client.get("/status/job1", headers={"Authorization": "Bearer junk"})
+        assert r.status_code == 200
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -887,7 +831,7 @@ class TestRetention:
     def test_scan_deleted_after_comparison(self, tmp_path, monkeypatch):
         """worker.process_job() must delete the persisted scan the moment
         the benchmark comparison succeeds — only the measured values and
-        percentiles (see attach_results_to_user) should outlive the file."""
+        percentiles (stored as the job's results) should outlive the file."""
         monkeypatch.chdir(tmp_path)
         import storage, utils, deface, worker
         storage._backend = None

@@ -5,7 +5,6 @@
 #   - SetIamPolicy (IAM policy changed)
 #   - CreateServiceAccountKey (new SA key minted — possible exfil prep)
 #   - Data Access read spikes on the scans GCS bucket
-#   - Repeated application-level auth failures (backend/auth.py `auth_failed`)
 #
 # NOT run automatically. This makes live changes to a real GCP project and
 # creates a billing-relevant (though free-tier, at current scale) Cloud
@@ -70,11 +69,6 @@ run gcloud logging metrics create scans_bucket_read_spike \
   --description="GCS object reads on the scans bucket — requires Data Access audit logs enabled first" \
   --log-filter="resource.type=\"gcs_bucket\" AND resource.labels.bucket_name=\"$BUCKET_NAME\" AND protoPayload.methodName=\"storage.objects.get\""
 
-run gcloud logging metrics create app_auth_failures \
-  --project="$PROJECT_ID" \
-  --description="backend/auth.py structured auth_failed events, from Cloud Run stdout logs" \
-  --log-filter='resource.type="cloud_run_revision" AND jsonPayload.event="auth_failed"'
-
 # ── Alert policies ───────────────────────────────────────────────────────
 # CHANNEL_ID: fill in from the `channels list` command above before running
 # the block below with --confirm.
@@ -104,8 +98,7 @@ JSON
 for spec in \
   "IAM policy changed:iam_policy_changes:0" \
   "New service-account key created:sa_key_created:0" \
-  "Scans bucket read spike:scans_bucket_read_spike:50" \
-  "Repeated auth failures:app_auth_failures:10"
+  "Scans bucket read spike:scans_bucket_read_spike:50"
 do
   IFS=":" read -r name metric threshold <<< "$spec"
   policy_file="$(mktemp)"
