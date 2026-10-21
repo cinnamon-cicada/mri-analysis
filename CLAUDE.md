@@ -65,7 +65,13 @@ This replaced an earlier Cloud-Tasks-based design: the worker was briefly a Clou
 
 ### Benchmark stats
 
-`backend/benchmark/HCP_YA_ALL.csv` holds the HCP-YA general population reference data (N=889). `analysis.compare_to_benchmark()` and `preprocess.run_outlier_analysis()` load it directly (via a path relative to `backend/`) and compute percentiles from live population stats.
+`backend/benchmark/HCP_YA_ALL.csv` holds the HCP-YA general population reference data (N=889, ages 22-36). `analysis.compare_to_benchmark()` and `preprocess.run_outlier_analysis()` load it directly (via a path relative to `backend/`) and compute percentiles from a single population mean/SD, with no age, sex or head-size adjustment.
+
+**Age/sex norms (CentileBrain)**: when an upload supplies optional `age` and `sex` form fields (both or neither, stored on the job doc as `subject`, never echoed by `/status` or copied into results), `compare_to_benchmark()` also scores the subject with `backend/centilebrain.py` and returns it under `normative` (null otherwise, or when age is outside 3-90; the frontend then falls back to the HCP-YA lists). The models are CentileBrain's sex-specific GAMLSS curves (37,407 healthy people, ages 3-90; Ge et al. 2024), exported to `backend/benchmark/centilebrain_gamlss.json` by `tools/centilebrain/export.sh` (R in Docker, pinned to a repo commit; R is not a runtime dependency). Python reproduces gamlss's NO/BCCGo/BCPEo/BCTo CDFs and is tested against R-computed golden z-scores (`tests/fixtures/centilebrain_golden.json`). Limits:
+- Not head-size (ICV) adjusted. CentileBrain's ICV-adjusted MFP models were trained on mean-centred data and the training means aren't published, so they can't score a single subject offline.
+- Cortical thickness needs the Desikan-Killiany `lh/rh.aparc.stats`, which FastSurfer only writes with `--fsaparc` (not currently passed, and it adds an unmeasured amount of runtime). Without it, only the 14 subcortical volumes are scored.
+- The reference is FreeSurfer-derived and the app runs FastSurfer 2.6, so a pipeline offset remains uncalibrated.
+- The CentileBrain repo has no license file and describes the models as for research. Get the maintainers' permission before production use.
 
 ## Environment Variables
 
