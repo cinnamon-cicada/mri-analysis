@@ -4,7 +4,7 @@ import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
-from fastapi import FastAPI, File, Request, UploadFile
+from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -42,6 +42,36 @@ MAX_UPLOAD_BYTES = 200 * 1024 * 1024
 # already depends on for its queued-job ordering query) so a Firestore TTL
 # policy on `jobs.expires_at` can enforce it without touching that query.
 JOB_RETENTION_DAYS = 90
+
+# Age range and sex categories the CentileBrain normative models cover (see
+# centilebrain.py). Ages outside it are still accepted and stored, but the
+# worker then falls back to the unadjusted HCP-YA comparison.
+MIN_AGE, MAX_AGE = 0, 120
+SEXES = ("female", "male")
+
+
+def _parse_subject(age: str | None, sex: str | None) -> tuple[dict | None, str | None]:
+    """Validate the optional age/sex upload fields.
+
+    Returns (subject, None) - subject is None when neither was given - or
+    (None, error message). Both or neither are required: one alone can't
+    select a normative model, so storing it would only retain extra data.
+    """
+    age = (age or "").strip()
+    sex = (sex or "").strip().lower()
+    if not age and not sex:
+        return None, None
+    if not age or not sex:
+        return None, "Provide both age and sex, or neither."
+    try:
+        age_value = float(age)
+    except ValueError:
+        return None, "Age must be a number of years."
+    if not MIN_AGE < age_value <= MAX_AGE:
+        return None, f"Age must be between {MIN_AGE} and {MAX_AGE} years."
+    if sex not in SEXES:
+        return None, "Sex must be 'female' or 'male'."
+    return {"age": age_value, "sex": sex}, None
 
 
 def _uploads_enabled() -> bool:
@@ -148,6 +178,8 @@ async def population_distribution(segment: str, bins: int = 20):
 async def upload(
     request: Request,
     file: UploadFile = File(...),
+    age: str | None = Form(None),
+    sex: str | None = Form(None),
 ):
     # Checked before anything is read or stored: a disabled upload must never
     # leave a (not-yet-defaced) scan in storage.
@@ -156,6 +188,10 @@ async def upload(
             {"error": "uploads_disabled", "message": "Uploads are temporarily unavailable. Please check back soon."},
             status_code=503,
         )
+
+    subject, subject_error = _parse_subject(age, sex)
+    if subject_error:
+        return JSONResponse({"error": "invalid_subject", "message": subject_error}, status_code=400)
 
     storage = get_storage()
     if storage.count_active_jobs() >= 5:
@@ -178,7 +214,11 @@ async def upload(
     # (dispatcher.py), which has no other way to learn which file a queued
     # job refers to or which queued job is oldest.
     expires_at = datetime.now(timezone.utc) + timedelta(days=JOB_RETENTION_DAYS)
-    storage.set_job(job_id, {"status": "queued", "file_ref": file_ref, "created_at": time.time(), "expires_at": expires_at})
+    job = {"status": "queued", "file_ref": file_ref, "created_at": time.time(), "expires_at": expires_at}
+    if subject:
+        # Read back by the worker to pick the age/sex-specific norms.
+        job["subject"] = subject
+    storage.set_job(job_id, job)
 
     await get_queue().enqueue(job_id, file_ref)
 
@@ -191,6 +231,8 @@ async def get_status(request: Request, job_id: str):
     job = get_storage().get_job(job_id)
     if job is None:
         return JSONResponse({"status": "not_found"}, status_code=404)
+    # The polling client only needs progress; don't echo age/sex back.
+    job = {k: v for k, v in job.items() if k != "subject"}
     return JSONResponse(jsonable_encoder(job))
 
 

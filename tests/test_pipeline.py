@@ -624,6 +624,92 @@ class TestFullPipeline:
             assert r.status_code == 200
             assert len(r.json()["volume_percentiles"]) > 0
 
+    def test_age_and_sex_select_normative_comparison(self, pipeline_client):
+        """With age/sex, results carry the CentileBrain comparison; /status
+        doesn't echo the subject's age/sex back."""
+        job_id = pipeline_client.post(
+            "/upload",
+            files={"file": ("scan.nii.gz", _real_brain_nii_gz(), "application/gzip")},
+            data={"age": "34", "sex": "female"},
+        ).json()["job_id"]
+
+        assert "subject" not in pipeline_client.get(f"/status/{job_id}").json()
+        assert _poll_until_done(pipeline_client, job_id) == "completed"
+
+        results = pipeline_client.get(f"/results/{job_id}").json()
+        normative = results["normative"]
+        assert normative["reference"] == "CentileBrain"
+        assert normative["adjusted_for"] == ["age", "sex"]
+        assert len(normative["volume_percentiles"]) > 0
+        for label, pct, value in normative["volume_percentiles"]:
+            assert 0.0 < pct < 1.0, f"{label}: percentile {pct} out of (0, 1)"
+        for section in (results, normative):
+            assert not {"age", "sex", "subject"} & set(section)
+
+    def test_without_age_and_sex_no_normative_comparison(self, pipeline_client):
+        job_id = pipeline_client.post(
+            "/upload",
+            files={"file": ("scan.nii.gz", _real_brain_nii_gz(), "application/gzip")},
+        ).json()["job_id"]
+
+        assert _poll_until_done(pipeline_client, job_id) == "completed"
+        assert pipeline_client.get(f"/results/{job_id}").json()["normative"] is None
+
+
+
+class TestSubjectFields:
+    """Optional age/sex upload fields: both or neither, validated before
+    anything is stored."""
+
+    @pytest.fixture
+    def client(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        import storage, queue_system
+        storage._backend = None
+        queue_system._queue = None
+        from app import app, limiter
+        limiter._storage.reset()
+        with TestClient(app, raise_server_exceptions=True) as c:
+            yield c
+        storage._backend = None
+        queue_system._queue = None
+
+    @pytest.mark.parametrize("data", [
+        {"age": "34"},
+        {"sex": "female"},
+        {"age": "abc", "sex": "female"},
+        {"age": "0", "sex": "male"},
+        {"age": "121", "sex": "male"},
+        {"age": "34", "sex": "other"},
+    ])
+    def test_invalid_subject_rejected_and_nothing_stored(self, client, data):
+        r = client.post(
+            "/upload",
+            files={"file": ("scan.nii.gz", b"not-a-scan", "application/gzip")},
+            data=data,
+        )
+        assert r.status_code == 400
+        assert r.json()["error"] == "invalid_subject"
+        from storage import get_storage
+        assert get_storage().count_active_jobs() == 0
+
+    def test_valid_subject_stored_on_job(self, client, monkeypatch):
+        import queue_system
+
+        async def _noop(self, job_id, file_ref):
+            return None
+
+        monkeypatch.setattr(queue_system.LocalQueue, "enqueue", _noop)
+        r = client.post(
+            "/upload",
+            files={"file": ("scan.nii.gz", b"not-a-scan", "application/gzip")},
+            data={"age": " 34.5 ", "sex": "Female"},
+        )
+        assert r.status_code == 200
+        from storage import get_storage
+        job = get_storage().get_job(r.json()["job_id"])
+        assert job["subject"] == {"age": 34.5, "sex": "female"}
+
 
 @requires_scan
 class TestConcurrencyControl:

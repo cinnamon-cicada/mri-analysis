@@ -1,4 +1,4 @@
-from typing import Dict, List
+from typing import Dict, List, Optional
 import numpy as np
 from pathlib import Path
 
@@ -7,18 +7,22 @@ from stats_math import zscore_to_percentile
 _HCP_YA_CSV = Path(__file__).parent / "benchmark" / "HCP_YA_ALL.csv"
 
 
-def compare_to_benchmark(subject_dir: str) -> dict:
+def compare_to_benchmark(subject_dir: str, age: Optional[float] = None, sex: Optional[str] = None) -> dict:
     """
     Compare a single subject's FastSurfer output against the HCP-YA general
-    population (N=889).
+    population (N=889), and - when age and sex are known and within the
+    models' range - against CentileBrain's age- and sex-specific norms.
 
-    Loads the subject's FreeSurfer measurements via extract_all_measurements(),
-    then computes a percentile for every matching column in the HCP-YA CSV.
+    The HCP-YA comparison is a single population mean/SD with no age or sex
+    adjustment, so it's kept only as the fallback (and for results stored
+    before the normative comparison existed).
 
     Parameters
     ----------
     subject_dir : str
         Path to the FastSurfer output directory for one subject.
+    age, sex : optional
+        Subject's age in years and "female"/"male".
 
     Returns
     -------
@@ -26,8 +30,14 @@ def compare_to_benchmark(subject_dir: str) -> dict:
         {
           "volume_percentiles": [[label, percentile, measured_value], ...],
           "thickness_percentiles": [[label, percentile, measured_value], ...],
+          "normative": None | {
+            "reference": "CentileBrain",
+            "adjusted_for": ["age", "sex"],
+            "volume_percentiles": [...], "thickness_percentiles": [...],
+          },
         }
-        Sorted descending by percentile within each category.
+        Sorted descending by percentile within each category. Age and sex
+        themselves are deliberately not echoed into the stored results.
     """
     import pandas as pd
     from preprocess import extract_all_measurements
@@ -59,9 +69,18 @@ def compare_to_benchmark(subject_dir: str) -> dict:
     volume_percentiles.sort(key=lambda x: (x[1] is not None, x[1] or 0), reverse=True)
     thickness_percentiles.sort(key=lambda x: (x[1] is not None, x[1] or 0), reverse=True)
 
+    normative = None
+    if age is not None and sex is not None:
+        from centilebrain import normative_percentiles
+
+        scored = normative_percentiles(subject_dir, age, sex)
+        if scored is not None:
+            normative = {"reference": "CentileBrain", "adjusted_for": ["age", "sex"], **scored}
+
     return {
         "volume_percentiles": volume_percentiles,
         "thickness_percentiles": thickness_percentiles,
+        "normative": normative,
     }
 
 def list_population_segments() -> List[Dict]:

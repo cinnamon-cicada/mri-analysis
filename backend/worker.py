@@ -21,7 +21,8 @@ def process_job(job_id: str, file_ref: str) -> dict:
     Full pipeline for one uploaded MRI file:
       1. Stage file in the directory structure FastSurfer expects
       2. Run FastSurfer via Docker
-      3. Compare FastSurfer output against benchmark stats
+      3. Compare FastSurfer output against benchmark stats (age/sex-specific
+         norms when the upload supplied both)
       4. Return results dict
 
     Parameters
@@ -70,7 +71,10 @@ def process_job(job_id: str, file_ref: str) -> dict:
             )
 
             subject_output = output_dir / subject_id
-            results = compare_to_benchmark(str(subject_output))
+            subject = (storage.get_job(job_id) or {}).get("subject") or {}
+            results = compare_to_benchmark(
+                str(subject_output), age=subject.get("age"), sex=subject.get("sex")
+            )
 
             # The scan has served its purpose the moment the comparison is
             # done — only the measured values/percentiles need to survive
