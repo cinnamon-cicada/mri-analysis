@@ -32,6 +32,22 @@
         <span id="dropLabel">Drop your .nii.gz file here, or click to browse</span>
       </label>
 
+      <fieldset id="subjectFields" class="subject-fields">
+        <legend>Optional: compare against people of your age and sex</legend>
+        <label>Age (years)
+          <input type="number" id="ageInput" class="select" min="1" max="120" step="any" inputmode="decimal" />
+        </label>
+        <label>Sex
+          <select id="sexInput" class="select">
+            <option value="">Prefer not to say</option>
+            <option value="female">Female</option>
+            <option value="male">Male</option>
+          </select>
+        </label>
+        <p class="hint">Brain measurements differ by age and sex, so giving both gives a fairer comparison
+          (reference ages 3&ndash;90). They're used only to choose that comparison and aren't included in your saved results.</p>
+      </fieldset>
+
       <button id="uploadBtn" class="btn" disabled>Analyze</button>
       <div id="uploadError" class="error hidden"></div>
     </div>
@@ -51,7 +67,7 @@
   <div id="screen-results" class="screen">
     <div class="card wide">
       <h1>Results</h1>
-      <p class="subtitle disclaimer">
+      <p class="subtitle disclaimer" id="resultsReference">
         Percentile rankings compare each region against the HCP-YA general-population reference.
         This is not a clinical diagnosis.
       </p>

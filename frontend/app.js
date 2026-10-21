@@ -39,6 +39,23 @@ function onFileSelected(file) {
   else hideError(uploadError);
 }
 
+// --- Optional age/sex ---
+const ageInput = document.getElementById('ageInput');
+const sexInput = document.getElementById('sexInput');
+
+// Returns [age, sex] (both strings, or both null), or throws with a message.
+// Mirrors /upload's both-or-neither rule so users get the error before
+// waiting on a 200 MB upload.
+function readSubject() {
+  const age = ageInput.value.trim();
+  const sex = sexInput.value;
+  if (!age && !sex) return [null, null];
+  if (!age || !sex) throw new Error('Enter both age and sex, or leave both blank.');
+  const n = Number(age);
+  if (!Number.isFinite(n) || n <= 0 || n > 120) throw new Error('Age must be between 1 and 120 years.');
+  return [age, sex];
+}
+
 // --- Uploads switch (UX only; /upload enforces it server-side) ---
 fetch('/api/config')
   .then(res => (res.ok ? res.json() : null))
@@ -46,6 +63,7 @@ fetch('/api/config')
     if (cfg && cfg.uploads_enabled === false) {
       dropZone.classList.add('hidden');
       uploadBtn.classList.add('hidden');
+      document.getElementById('subjectFields').classList.add('hidden');
       document.getElementById('uploadsDisabledNotice').classList.remove('hidden');
     }
   })
@@ -57,10 +75,22 @@ uploadBtn.addEventListener('click', async () => {
   if (!file) return;
 
   hideError(uploadError);
+
+  let age, sex;
+  try {
+    [age, sex] = readSubject();
+  } catch (err) {
+    showError(uploadError, err.message);
+    return;
+  }
   uploadBtn.disabled = true;
 
   const formData = new FormData();
   formData.append('file', file);
+  if (age && sex) {
+    formData.append('age', age);
+    formData.append('sex', sex);
+  }
 
   let jobId;
   try {
@@ -68,6 +98,9 @@ uploadBtn.addEventListener('click', async () => {
     const data = await res.json();
     if (!res.ok) {
       if (res.status === 503 && (data.error === 'capacity' || data.error === 'uploads_disabled')) {
+        throw new Error(data.message);
+      }
+      if (res.status === 400 && data.error === 'invalid_subject') {
         throw new Error(data.message);
       }
       throw new Error(`Upload failed (${res.status})`);
@@ -120,10 +153,22 @@ function pollStatus(jobId) {
 async function loadResults(jobId) {
   const res = await fetch(`/results/${jobId}`);
   const data = await res.json();
-  saveLatestResults(jobId, data);
-  renderChart('chart-volumes', data.volume_percentiles || []);
-  renderChart('chart-thickness', data.thickness_percentiles || []);
+  // Prefer the age/sex-matched comparison; the HCP-YA lists are the
+  // fallback when no age/sex was given (or age was outside 3-90).
+  const shown = data.normative || data;
+  const reference = referenceText(data.normative);
+  saveLatestResults(jobId, shown, reference);
+  document.getElementById('resultsReference').textContent =
+    `${reference} These are statistical comparisons only, not a diagnosis.`;
+  renderChart('chart-volumes', shown.volume_percentiles || []);
+  renderChart('chart-thickness', shown.thickness_percentiles || []);
   show('screen-results');
+}
+
+function referenceText(normative) {
+  return normative
+    ? 'Percentiles compare each region against CentileBrain\'s reference of 37,407 healthy people (ages 3–90), matched to your age and sex. Not adjusted for head size.'
+    : 'Percentiles compare each region against the HCP-YA reference (889 adults aged 22–36), not adjusted for age or sex.';
 }
 
 function renderChart(containerId, rows) {
@@ -133,7 +178,8 @@ function renderChart(containerId, rows) {
     container.textContent = 'No data available.';
     return;
   }
-  renderBarChart(container, rows, pct => `${pct}th`);
+  // Beyond the 1st/99th the reference can't support finer resolution.
+  renderBarChart(container, rows, pct => (pct < 1 ? '<1st' : pct > 99 ? '>99th' : `${pct}th`));
 }
 
 // --- Tabs ---
@@ -149,6 +195,8 @@ document.querySelectorAll('.tab').forEach(tab => {
 // --- Restart ---
 document.getElementById('restartBtn').addEventListener('click', () => {
   fileInput.value = '';
+  ageInput.value = '';
+  sexInput.value = '';
   dropLabel.textContent = 'Drop your .nii.gz file here, or click to browse';
   uploadBtn.disabled = true;
   hideError(uploadError);

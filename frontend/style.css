@@ -113,6 +113,23 @@ h1 {
 }
 .file-drop input[type="file"] { display: none; }
 
+/* --- Optional age/sex fields --- */
+.subject-fields {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 16px 4px;
+  margin-bottom: 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+  text-align: left;
+}
+.subject-fields legend { color: var(--muted); font-size: 0.85rem; padding: 0 6px; }
+.subject-fields label { color: var(--muted); font-size: 0.8rem; }
+.subject-fields .select { margin: 4px 0 12px; }
+.subject-fields .hint { grid-column: 1 / -1; color: var(--muted); font-size: 0.75rem; line-height: 1.4; margin-bottom: 8px; }
+@media (max-width: 480px) { .subject-fields { grid-template-columns: 1fr; } }
+
 /* --- Buttons --- */
 .btn {
   background: var(--accent);

@@ -16,11 +16,12 @@ export function hideError(el) {
 // throw (private mode, blocked site data), so both helpers fail soft.
 const RESULTS_KEY = "mri.latestResults";
 
-export function saveLatestResults(jobId, results) {
+export function saveLatestResults(jobId, results, reference) {
   try {
     localStorage.setItem(RESULTS_KEY, JSON.stringify({
       job_id: jobId,
       saved_at: new Date().toISOString(),
+      reference: reference || null,
       volume_percentiles: results.volume_percentiles || [],
       thickness_percentiles: results.thickness_percentiles || [],
     }));

@@ -18,7 +18,8 @@ function render() {
     clearBtn.classList.add("hidden");
     return;
   }
-  savedAt.textContent = `Saved in this browser on ${new Date(saved.saved_at).toLocaleString()}.`;
+  savedAt.textContent = `Saved in this browser on ${new Date(saved.saved_at).toLocaleString()}.`
+    + (saved.reference ? ` ${saved.reference}` : "");
   // Highest percentile first, mirroring the results screen ordering.
   entries.sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0));
   renderBarChart(resultsEl, entries, (pct) => `${pct}%`);
