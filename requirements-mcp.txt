@@ -1,0 +1,5 @@
+# Optional dependencies for the local NeuroPipeline MCP server.
+# Keep these separate from requirements.txt so the production API and worker
+# images do not carry an unused protocol stack.
+-r requirements.txt
+mcp>=2.0.0,<3.0.0

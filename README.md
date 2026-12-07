@@ -4,6 +4,11 @@
 
 An analysis on my brain, and potential app. Check it out!
 
+The repository also includes **NeuroPipeline MCP**, a local-first Model Context
+Protocol server that lets compatible AI clients validate MRI datasets, inspect
+FastSurfer measurements, run statistical comparisons, and orchestrate explicitly
+approved processing jobs. See [the MCP guide](docs/neuro-mcp.md).
+
 ## Table of Contents
 
 - [Dataset](#dataset)
