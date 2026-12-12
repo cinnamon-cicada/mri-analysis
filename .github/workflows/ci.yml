@@ -18,13 +18,14 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pip install -r requirements.txt -r requirements-dev.txt
+          pip install -r requirements-mcp.txt -r requirements-dev.txt
 
       - name: Run tests
         run: pytest tests/ -v
 
-      - name: pip-audit (root requirements)
-        run: pip-audit -r requirements.txt
+      # requirements-mcp.txt includes requirements.txt, so this covers both.
+      - name: pip-audit (root + MCP requirements)
+        run: pip-audit -r requirements-mcp.txt
 
       - name: pip-audit (backend/requirements.txt — dispatcher Cloud Function)
         run: pip-audit -r backend/requirements.txt
@@ -51,7 +52,13 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
+
+      # The Firebase emulators need a JDK of 21 or newer.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
 
       - name: Install firebase-tools
         run: npm install -g firebase-tools
