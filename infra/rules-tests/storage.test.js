@@ -1,12 +1,11 @@
 import { readFileSync } from "fs";
-import { getBytes, ref, uploadBytes } from "firebase/storage";
+import { deleteObject, getBytes, ref, uploadBytes } from "firebase/storage";
 import { afterAll, beforeAll, describe, it } from "vitest";
-import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
+import { assertFails, initializeTestEnvironment } from "@firebase/rules-unit-testing";
 
 let testEnv;
 
-// Minimal gzip magic bytes — the rule checks contentType/size/filename, not
-// that the payload is a valid archive, so this is sufficient.
+// Minimal gzip magic bytes; the rules never look at the payload.
 const gzipBytes = new Uint8Array([0x1f, 0x8b, 0x08, 0x00]);
 
 beforeAll(async () => {
@@ -25,29 +24,27 @@ afterAll(async () => {
 });
 
 describe("storage.rules — uploads/{fileName}", () => {
-  it("allows a correctly-typed, correctly-named upload", async () => {
+  it("denies an unauthenticated upload, even when correctly typed and named", async () => {
     const unauth = testEnv.unauthenticatedContext();
     const fileRef = ref(unauth.storage(), "uploads/job123.nii.gz");
-    await assertSucceeds(uploadBytes(fileRef, gzipBytes, { contentType: "application/gzip" }));
-  });
-
-  it("denies upload with the wrong content type", async () => {
-    const unauth = testEnv.unauthenticatedContext();
-    const fileRef = ref(unauth.storage(), "uploads/job123.nii.gz");
-    await assertFails(uploadBytes(fileRef, gzipBytes, { contentType: "application/octet-stream" }));
-  });
-
-  it("denies upload with a non-.nii.gz filename", async () => {
-    const unauth = testEnv.unauthenticatedContext();
-    const fileRef = ref(unauth.storage(), "uploads/job123.exe");
     await assertFails(uploadBytes(fileRef, gzipBytes, { contentType: "application/gzip" }));
   });
 
-  it("denies a client read of an uploaded file (backend-only reads)", async () => {
-    const unauth = testEnv.unauthenticatedContext();
-    const fileRef = ref(unauth.storage(), "uploads/readback-check.nii.gz");
-    await assertSucceeds(uploadBytes(fileRef, gzipBytes, { contentType: "application/gzip" }));
+  it("denies an authenticated upload", async () => {
+    const auth = testEnv.authenticatedContext("user1", { job_id: "job123" });
+    const fileRef = ref(auth.storage(), "uploads/job123.nii.gz");
+    await assertFails(uploadBytes(fileRef, gzipBytes, { contentType: "application/gzip" }));
+  });
+
+  it("denies client reads, overwrites and deletes of an existing scan", async () => {
+    const path = "uploads/existing.nii.gz";
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await uploadBytes(ref(admin.storage(), path), gzipBytes, { contentType: "application/gzip" });
+    });
+    const fileRef = ref(testEnv.unauthenticatedContext().storage(), path);
     await assertFails(getBytes(fileRef));
+    await assertFails(uploadBytes(fileRef, gzipBytes, { contentType: "application/gzip" }));
+    await assertFails(deleteObject(fileRef));
   });
 });
 

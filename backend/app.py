@@ -32,7 +32,7 @@ if os.environ.get("SENTRY_DSN"):
 
 limiter = Limiter(key_func=get_remote_address)
 
-# Hard cap on an uploaded scan, matching infra/storage.rules. Enforced by
+# Hard cap on an uploaded scan. Enforced by
 # reading the body in chunks so an oversized (or unbounded/chunked) upload is
 # rejected before it can exhaust the API process's memory.
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024
