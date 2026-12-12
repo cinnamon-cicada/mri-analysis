@@ -131,6 +131,14 @@ requires_scan = pytest.mark.skipif(
 )
 
 
+# The smoke test starts a real FastSurfer container, which exits immediately
+# without a FreeSurfer license. license.txt is gitignored, so CI has none.
+requires_license = pytest.mark.skipif(
+    not (Path(__file__).resolve().parent.parent / "license.txt").exists(),
+    reason="No FreeSurfer license.txt at the repo root",
+)
+
+
 def _real_brain_nii_gz() -> bytes:
     """Return the bytes of the test scan placed at tests/fixtures/test_scan.nii.gz."""
     return TEST_SCAN.read_bytes()
@@ -490,6 +498,7 @@ def _poll_until_done(client, job_id, timeout: float = 5400.0) -> str:
 
 
 @requires_scan
+@requires_license
 class TestDockerSmoke:
     """Verifies Docker connectivity by running the real pipeline for 30 s."""
 
