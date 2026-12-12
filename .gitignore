@@ -20,3 +20,4 @@ analysis_app/
 tests/fixtures/web_jobs/
 tests/fixtures/fastsurfer_output/
 .mcp/
+node_modules/
